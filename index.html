@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Daily Flow ✨ — Cloud &amp; Offline Daily Tracker</title>
+<title>Daily Flow ✨ — Calendar-Synced Daily Tracker</title>
 <style>
   :root {
     --bg: #f3f6fb;
@@ -61,27 +61,10 @@
   button.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
   button.primary:hover { background: var(--primary-hover); }
   button.pdf-btn { background: linear-gradient(135deg, #4f46e5, #6366f1); color: #fff; border: none; }
-  button.google-btn {
-    background: #ffffff; color: #1f2937; border: 1px solid #cbd5e1;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.06); font-weight: 700;
-  }
-  button.google-btn:hover { background: #f8fafc; border-color: #4285F4; }
   button.water-btn { background: #ffffff; color: var(--water); border-color: #7dd3fc; }
   button.water-btn:hover { background: #f0f9ff; }
   button.danger-btn { color: #dc2626; border-color: #fecaca; }
   button.danger-btn:hover { background: #fef2f2; }
-
-  .user-pill {
-    display: inline-flex; align-items: center; gap: 8px;
-    background: #eef2ff; border: 1px solid #c7d2fe; color: #312e81;
-    padding: 5px 10px; border-radius: 99px; font-size: 0.8rem; font-weight: 700;
-  }
-  .user-pill img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; }
-  .sync-dot {
-    width: 8px; height: 8px; border-radius: 50%; background: #10b981; display: inline-block;
-  }
-  .sync-dot.syncing { background: #f59e0b; }
-  .sync-dot.local { background: #94a3b8; }
 
   /* Exam Countdown Strip */
   .countdown-banner {
@@ -239,20 +222,6 @@
   .settings-panel { display: none; background: rgba(255,255,255,0.9); padding: 10px; border-radius: 10px; border: 1px solid #bae6fd; margin-bottom: 12px; gap: 8px; flex-wrap: wrap; align-items: center; font-size: 0.85rem; }
   .settings-panel.open { display: flex; }
 
-  /* Firebase Setup Modal */
-  .modal-backdrop {
-    display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.45);
-    z-index: 120; place-items: center; padding: 16px;
-  }
-  .modal-backdrop.open { display: grid; }
-  .modal-card {
-    background: #ffffff; border-radius: 16px; max-width: 520px; width: 100%;
-    padding: 20px; box-shadow: 0 20px 40px rgba(15,23,42,0.2); border: 1px solid var(--border);
-  }
-  .modal-card h3 { font-size: 1.08rem; color: #1e1b4b; margin-bottom: 6px; }
-  .modal-card p { font-size: 0.84rem; color: var(--muted); margin-bottom: 10px; }
-  .modal-card textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.78rem; min-height: 135px; }
-
   /* Toast */
   .toast { position: fixed; bottom: 20px; right: 20px; background: #1e1b4b; color: #ffffff; padding: 10px 16px; border-radius: 11px; font-size: 0.88rem; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity 0.25s; z-index: 99; box-shadow: 0 6px 18px rgba(0,0,0,0.18); }
   .toast.show { opacity: 1; }
@@ -279,7 +248,7 @@
       -webkit-print-color-adjust: exact !important;
       print-color-adjust: exact !important;
     }
-    header, .toolbar, .date-bar, .input-row, .water-actions, .reminder-box, button, .settings-panel, .toast, #notesInput, .modal-backdrop, .exam-add-panel {
+    header, .toolbar, .date-bar, .input-row, .water-actions, .reminder-box, button, .settings-panel, .toast, #notesInput, .exam-add-panel, #liveSpotifyBar {
       display: none !important;
     }
     .container {
@@ -497,4 +466,1176 @@
     }
     .pdf-song-chip {
       background: #ffffff !important;
-      border: 1px solid 
+      border: 1px solid #f0abfc !important;
+      padding: 1.5px 6px !important;
+      border-radius: 5px !important;
+      font-weight: 600;
+      font-size: 0.68rem !important;
+      color: #581c87 !important;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <!-- Dedicated Print/PDF Header Banner -->
+  <div class="print-banner">
+    <div>
+      <h1>✨ Daily Flow — Personal Daily Report</h1>
+      <p id="printDateLine">Date Summary</p>
+    </div>
+    <div class="print-meta">
+      <div><strong>Completion:</strong> <span id="printCompletion">0%</span></div>
+      <div><strong>Hydration:</strong> <span id="printHydration">0 ml</span></div>
+    </div>
+  </div>
+
+  <header>
+    <div class="brand">
+      <div class="brand-icon">✨</div>
+      <span>Daily Flow</span>
+    </div>
+    <div class="toolbar">
+      <button onclick="exportJSON()" title="Download JSON Backup">📤 Export JSON</button>
+      <button onclick="document.getElementById('importFile').click()" title="Restore JSON Backup">📥 Import JSON</button>
+      <input type="file" id="importFile" accept=".json" style="display:none" onchange="importJSON(event)">
+      <button class="pdf-btn" onclick="prepareAndPrintPDF()" title="Save 1-Page Beautiful PDF">📄 Save PDF</button>
+      <button class="danger-btn" onclick="resetDay()" title="Clear Selected Day">🗑️ Reset Day</button>
+    </div>
+  </header>
+
+  <!-- Exam & Test Countdown Banner -->
+  <div class="countdown-banner">
+    <div class="countdown-top">
+      <div class="countdown-title">⏳ Exam &amp; Test Countdown (Synced from Your Calendar)</div>
+      <div style="display:flex;gap:6px;">
+        <button onclick="toggleAllExamsView()" id="toggleExamsBtn" style="padding:4px 9px;font-size:0.78rem;">📋 Show All (15)</button>
+        <button onclick="toggleExamAddPanel()" style="padding:4px 9px;font-size:0.78rem;">➕ Add Exam</button>
+      </div>
+    </div>
+    <div class="exam-chips" id="examChipsContainer"></div>
+    <div class="exam-add-panel" id="examAddPanel">
+      <input type="text" id="newExamTitle" placeholder="Exam / Test Name (e.g., CUET Mock)" style="flex:2;min-width:160px;">
+      <input type="date" id="newExamDate" style="flex:1;min-width:135px;">
+      <select id="newExamType" style="width:auto;">
+        <option value="test">Coaching Test</option>
+        <option value="board">I.Com Board Exam</option>
+      </select>
+      <button class="primary" onclick="addCustomExam()">Save</button>
+    </div>
+  </div>
+
+  <div class="date-bar">
+    <button onclick="changeDate(-1)">⬅️ Prev</button>
+    <div class="date-display">
+      <h2 id="dateHeading">📅 Today</h2>
+      <span id="dateSub"></span>
+    </div>
+    <div style="display:flex;gap:6px;">
+      <button onclick="goToday()" id="todayBtn">🎯 Today</button>
+      <button onclick="changeDate(1)">Next ➡️</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <!-- Daily Progress -->
+    <div class="card overview">
+      <div class="card-header">
+        <div class="card-title" style="color:#312e81;">📊 Daily Overview</div>
+        <span id="overallBadge" class="badge overview-badge">0% Done</span>
+      </div>
+      <div class="progress-wrap">
+        <div class="ring-box">
+          <svg viewBox="0 0 100 100">
+            <circle class="ring-bg" cx="50" cy="50" r="40"></circle>
+            <circle class="ring-fg" id="progressRing" cx="50" cy="50" r="40" stroke-dasharray="251.2" stroke-dashoffset="251.2"></circle>
+          </svg>
+          <div class="ring-text" id="ringPercent">0%</div>
+        </div>
+        <div class="stats-list">
+          <div class="stat-row"><span>✅ Tasks Done</span><strong id="statTasks">0 / 0</strong></div>
+          <div class="stat-row"><span>🔥 Habits Done</span><strong id="statHabits">0 / 0</strong></div>
+          <div class="stat-row"><span>💧 Water Goal</span><strong id="statWater">0%</strong></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Hydration & Reminder -->
+    <div class="card water">
+      <div class="card-header">
+        <div class="card-title" style="color:#0369a1;">💧 Hydration &amp; Reminders</div>
+        <button onclick="toggleWaterSettings()">⚙️ Goal / Unit</button>
+      </div>
+      <div class="settings-panel" id="waterSettings">
+        <label>🎯 Target (ml): <input type="number" id="waterGoalInput" step="100" min="250" style="width:90px" onchange="saveWaterPrefs()"></label>
+        <label>📏 Unit:
+          <select id="waterUnitSelect" style="width:98px" onchange="saveWaterPrefs()">
+            <option value="ml">ml</option>
+            <option value="glasses">Glasses</option>
+          </select>
+        </label>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:0.9rem;font-weight:700;color:#0c4a6e;">
+        <span id="waterSummaryText">0 / 2000 ml</span>
+        <span id="waterPctText">0%</span>
+      </div>
+      <div class="water-bar-bg"><div class="water-bar-fg" id="waterBar"></div></div>
+      <div class="water-actions">
+        <button class="water-btn" onclick="addWater(100)">💧 +100 ml</button>
+        <button class="water-btn" onclick="addWater(250)">🥤 +1 Glass (250ml)</button>
+        <button class="water-btn" onclick="addWater(500)">🍶 +1 Bottle (500ml)</button>
+      </div>
+      <div class="reminder-box">
+        <div class="reminder-row">
+          <label style="display:flex;align-items:center;gap:6px;font-weight:700;color:#0369a1;">
+            <input type="checkbox" id="remEnabled" onchange="updateReminderSettings()"> ⏰ Drink Reminder
+          </label>
+          <select id="remInterval" style="width:auto;padding:5px 8px;" onchange="updateReminderSettings()">
+            <option value="30">Every 30m</option>
+            <option value="45">Every 45m</option>
+            <option value="60" selected>Every 1 hr</option>
+            <option value="90">Every 1.5 hr</option>
+            <option value="120">Every 2 hr</option>
+          </select>
+          <button onclick="triggerWaterAlert(true)" style="padding:5px 9px;">🔔 Test Chime</button>
+        </div>
+        <div style="margin-top:6px;color:#0369a1;font-size:0.82rem;font-weight:500;" id="remCountdown">🔕 Reminders off</div>
+      </div>
+      <div class="water-logs" id="waterLogs"></div>
+    </div>
+
+    <!-- Prioritized To-Do List -->
+    <div class="card tasks">
+      <div class="card-header">
+        <div class="card-title" style="color:#9a3412;">📝 Tasks &amp; Calendar Schedule</div>
+      </div>
+      <div class="input-row">
+        <input type="text" id="taskInput" placeholder="✍️ Add a new task..." onkeydown="if(event.key==='Enter') addTask()">
+        <select id="taskPriority" style="width:125px;">
+          <option value="high">🔴 High</option>
+          <option value="medium" selected>🟡 Medium</option>
+          <option value="low">🟢 Low</option>
+        </select>
+        <button class="primary" style="background:#ea580c;border-color:#ea580c;" onclick="addTask()">➕ Add</button>
+      </div>
+      <div class="item-list" id="taskList"></div>
+    </div>
+
+    <!-- Recurring Habit Tracker -->
+    <div class="card habits">
+      <div class="card-header">
+        <div class="card-title" style="color:#065f46;">🌱 Daily Habits</div>
+      </div>
+      <div class="input-row">
+        <input type="text" id="habitInput" placeholder="✨ New recurring habit..." onkeydown="if(event.key==='Enter') addHabit()">
+        <button class="primary" style="background:#059669;border-color:#059669;" onclick="addHabit()">➕ Add</button>
+      </div>
+      <div class="item-list" id="habitList"></div>
+    </div>
+
+    <!-- Mindset, Energy & Notes -->
+    <div class="card mindset">
+      <div class="card-header">
+        <div class="card-title" style="color:#9d174d;">💖 Mindset, Energy &amp; Daily Notes</div>
+      </div>
+      <div class="mindset-grid-print" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;">
+        <div>
+          <label style="font-size:0.82rem;font-weight:700;color:#831843;">😊 Mood Check-in</label>
+          <div class="pill-group" id="moodGroup">
+            <button class="pill-btn" data-val="🤩 Great" onclick="setMood('🤩 Great')">🤩 Great</button>
+            <button class="pill-btn" data-val="🙂 Good" onclick="setMood('🙂 Good')">🙂 Good</button>
+            <button class="pill-btn" data-val="😐 Okay" onclick="setMood('😐 Okay')">😐 Okay</button>
+            <button class="pill-btn" data-val="😔 Low" onclick="setMood('😔 Low')">😔 Low</button>
+            <button class="pill-btn" data-val="😫 Stressed" onclick="setMood('😫 Stressed')">😫 Stressed</button>
+          </div>
+          <label style="font-size:0.82rem;font-weight:700;color:#831843;">⚡ Energy Level (1–5)</label>
+          <div class="pill-group" id="energyGroup">
+            <button class="pill-btn" data-val="1" onclick="setEnergy(1)">1 🪫</button>
+            <button class="pill-btn" data-val="2" onclick="setEnergy(2)">2</button>
+            <button class="pill-btn" data-val="3" onclick="setEnergy(3)">3 ⚡</button>
+            <button class="pill-btn" data-val="4" onclick="setEnergy(4)">4</button>
+            <button class="pill-btn" data-val="5" onclick="setEnergy(5)">5 🚀</button>
+          </div>
+        </div>
+        <div>
+          <label style="font-size:0.82rem;font-weight:700;color:#831843;">📓 Reflection &amp; Notes</label>
+          <textarea id="notesInput" placeholder="🌟 Write key takeaways, study wins, or plans for tomorrow..." oninput="saveNotes()"></textarea>
+          <div class="print-notes-box" id="printNotesBox"></div>
+        </div>
+      </div>
+      <div id="liveSpotifyBar" style="margin-top:12px;padding:10px 12px;background:rgba(255,255,255,0.85);border:1px solid #fbcfe8;border-radius:11px;">
+        <div style="font-size:0.82rem;font-weight:800;color:#15803d;margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">
+          <span id="liveSpotifyTitle">🎧 Spotify Mood Mix (Hindi + English)</span>
+          <span style="font-size:0.72rem;color:#64748b;font-weight:600;">Tap any track to open in Spotify</span>
+        </div>
+        <div id="liveSpotifyChips" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- End-of-PDF Day-to-Day-Before Analysis & Song Recommendations -->
+  <div class="pdf-analysis-section" id="pdfAnalysisSection">
+    <div class="pdf-analysis-title">
+      <span>📈 Day-to-Day-Before Reflection &amp; Progress Review</span>
+      <span id="pdfCompareDatesLabel" style="font-size:0.72rem;color:#475569;font-weight:600;"></span>
+    </div>
+
+    <table class="pdf-compare-table">
+      <thead>
+        <tr>
+          <th>Metric</th>
+          <th id="thPrevDate">Day Before</th>
+          <th id="thCurrDate">Selected Day</th>
+          <th>Change / Trend</th>
+        </tr>
+      </thead>
+      <tbody id="pdfCompareBody"></tbody>
+    </table>
+
+    <div class="pdf-insights-grid">
+      <div class="pdf-insight-box wins">
+        <h4>🌟 What You Did Better</h4>
+        <ul id="pdfDidBetterList"></ul>
+      </div>
+      <div class="pdf-insight-box improve">
+        <h4>🎯 What You Can Do Better</h4>
+        <ul id="pdfCanImproveList"></ul>
+      </div>
+    </div>
+
+    <div class="pdf-songs-box">
+      <h4 id="pdfSongsHeading">🎧 Song Recommendations for Your Vibe</h4>
+      <div class="pdf-song-chips" id="pdfSongsList"></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  /* Full Exam & Test Countdown Schedule from Google Calendar */
+  const DEFAULT_EXAMS = [
+    { id: 'ex1', title: 'Economics Test', date: '2026-12-21', time: '12:30 PM', type: 'test' },
+    { id: 'ex2', title: 'Accountancy Test', date: '2026-12-28', time: '12:30 PM', type: 'test' },
+    { id: 'ex3', title: 'Business Studies Test', date: '2027-01-04', time: '12:30 PM', type: 'test' },
+    { id: 'ex4', title: 'Economics Test', date: '2027-01-06', time: '12:30 PM', type: 'test' },
+    { id: 'ex5', title: 'Business Studies Test', date: '2027-01-08', time: '12:30 PM', type: 'test' },
+    { id: 'ex6', title: 'Accountancy Test', date: '2027-01-11', time: '12:30 PM', type: 'test' },
+    { id: 'ex7', title: 'Practice Test 1', date: '2027-01-18', time: '12:30 PM', type: 'test' },
+    { id: 'ex8', title: 'Practice Test 2', date: '2027-01-20', time: '12:30 PM', type: 'test' },
+    { id: 'ex9', title: 'Practice Test 3', date: '2027-01-22', time: '12:30 PM', type: 'test' },
+    { id: 'ex10', title: 'Economics (I.Com Exam)', date: '2027-02-01', time: '2:00 PM', type: 'board' },
+    { id: 'ex11', title: 'Business Studies (I.Com Exam)', date: '2027-02-03', time: '2:00 PM', type: 'board' },
+    { id: 'ex12', title: 'English (I.Com Exam)', date: '2027-02-04', time: '9:30 AM', type: 'board' },
+    { id: 'ex13', title: 'Hindi (I.Com Exam)', date: '2027-02-06', time: '9:30 AM', type: 'board' },
+    { id: 'ex14', title: 'Accountancy (I.Com Exam)', date: '2027-02-10', time: '9:30 AM', type: 'board' },
+    { id: 'ex15', title: 'Computer (I.Com Exam)', date: '2027-02-12', time: 'All Day', type: 'board' }
+  ];
+
+  /* Complete Day-by-Day Google Calendar Schedule (Dec 12, 2026 – Feb 12, 2027) */
+  function getCalendarTasksForDate(dateStr) {
+    const tasks = [];
+
+    // 1. Dec 12 – Dec 20, 2026: Economics Practice & PYQ Revision
+    if (dateStr >= '2026-12-12' && dateStr <= '2026-12-20') {
+      tasks.push({
+        id: 'cal_eco_' + dateStr,
+        text: '📅 Economics Practice & PYQ Revision (9:00 AM – 12:00 PM)',
+        sub: 'National Income (Value Added, Income, Expenditure), Money & Banking, Govt Budget & Indian Economic Dev. + 2 hrs Bihar Board PYQs',
+        priority: 'high',
+        done: dateStr === '2026-12-12'
+      });
+    }
+
+    // 2. Dec 22 – Dec 27, 2026: Accountancy Practice (Partnership & Reconstitution)
+    if (dateStr >= '2026-12-22' && dateStr <= '2026-12-27') {
+      tasks.push({
+        id: 'cal_acc1_' + dateStr,
+        text: '📅 Accountancy Practice: Partnership & Reconstitution (9:00 AM – 12:00 PM)',
+        sub: 'D.K. Goel Admission/Retirement/Death & Dissolution — 10–12 numerical problems daily',
+        priority: 'high',
+        done: false
+      });
+    }
+
+    // 3. Dec 29, 2026 – Jan 3, 2027: Business Studies Practice (Part A)
+    if (dateStr >= '2026-12-29' && dateStr <= '2027-01-03') {
+      tasks.push({
+        id: 'cal_bst1_' + dateStr,
+        text: '📅 Business Studies Practice: Part A (9:00 AM – 12:00 PM)',
+        sub: 'Management Principles, Planning, Organising & Staffing — NCERT headings/keywords & subjective answers',
+        priority: 'high',
+        done: false
+      });
+    }
+
+    // 4. Jan 5, 2027: Economics Rapid Revision
+    if (dateStr === '2027-01-05') {
+      tasks.push({
+        id: 'cal_eco_rev_0105',
+        text: '📅 Economics Rapid Revision (9:00 AM – 12:00 PM)',
+        sub: 'Macro & Indian Economy recap for tomorrow\'s Jan 6 Economics Test',
+        priority: 'high',
+        done: false
+      });
+    }
+
+    // 5. Jan 7, 2027: Business Studies Rapid Revision (Part B)
+    if (dateStr === '2027-01-07') {
+      tasks.push({
+        id: 'cal_bst_rev_0107',
+        text: '📅 Business Studies Rapid Revision: Part B (9:00 AM – 12:00 PM)',
+        sub: 'Directing, Controlling, Financial Management & Marketing for tomorrow\'s Jan 8 BST Test',
+        priority: 'high',
+        done: false
+      });
+    }
+
+    // 6. Jan 9 – Jan 10, 2027: Accountancy Practice (Company Accounts & Ratios)
+    if (dateStr >= '2027-01-09' && dateStr <= '2027-01-10') {
+      tasks.push({
+        id: 'cal_acc2_' + dateStr,
+        text: '📅 Accountancy Practice: Company Accounts & Ratios (9:00 AM – 12:00 PM)',
+        sub: 'Shares, Debentures, Cash Flow & Accounting Ratios for Jan 11 Accountancy Test',
+        priority: 'high',
+        done: false
+      });
+    }
+
+    // 7. Jan 12 – Jan 17, 2027: English, Hindi, Computer & Accountancy Practice
+    if (dateStr >= '2027-01-12' && dateStr <= '2027-01-17') {
+      tasks.push({
+        id: 'cal_multi_' + dateStr,
+        text: '📅 English, Hindi, Computer & Accountancy Practice (9:00 AM – 12:00 PM)',
+        sub: 'Prose/poetry summaries, grammar, essay/letter formats, CS PYQs & Accountancy numericals',
+        priority: 'high',
+        done: false
+      });
+    }
+
+    // 8. Test Days (12:30 PM – 3:30 PM)
+    const testSchedule = {
+      '2026-12-21': '🏆 Economics Test (12:30 PM – 3:30 PM)',
+      '2026-12-28': '🏆 Accountancy Test (12:30 PM – 3:30 PM)',
+      '2027-01-04': '🏆 Business Studies Test (12:30 PM – 3:30 PM)',
+      '2027-01-06': '🏆 Economics Test (12:30 PM – 3:30 PM)',
+      '2027-01-08': '🏆 Business Studies Test (12:30 PM – 3:30 PM)',
+      '2027-01-11': '🏆 Accountancy Test (12:30 PM – 3:30 PM)',
+      '2027-01-18': '🏆 Coaching Practice Test (12:30 PM – 3:30 PM)',
+      '2027-01-20': '🏆 Coaching Practice Test (12:30 PM – 3:30 PM)',
+      '2027-01-22': '🏆 Coaching Practice Test (12:30 PM – 3:30 PM)'
+    };
+    if (testSchedule[dateStr]) {
+      tasks.push({
+        id: 'cal_test_' + dateStr,
+        text: testSchedule[dateStr],
+        sub: 'Scheduled 3-hour coaching exam session',
+        priority: 'high',
+        done: false
+      });
+    }
+
+    // 9. Jan 18, Jan 20, Jan 22 Evening Mock Test Error Review
+    if (dateStr === '2027-01-18' || dateStr === '2027-01-20' || dateStr === '2027-01-22') {
+      tasks.push({
+        id: 'cal_err_' + dateStr,
+        text: '🔍 Mock Test Error Review & Revision (6:00 PM – 7:30 PM)',
+        sub: 'Evening error analysis and weak-area revision after afternoon mock test',
+        priority: 'medium',
+        done: false
+      });
+    }
+
+    // 10. Jan 23 – Jan 31, 2027: Pre-Board Polish Blocks
+    if (dateStr >= '2027-01-23' && dateStr <= '2027-01-24') {
+      tasks.push({
+        id: 'cal_pb1_' + dateStr,
+        text: '📅 Pre-Board Polish: Accountancy & Hindi (9:00 AM – 12:30 PM)',
+        sub: 'Primary: Accountancy 3-hr model paper + partnership/ratios | Secondary (1.5 hrs): Hindi',
+        priority: 'high',
+        done: false
+      });
+    }
+    if (dateStr >= '2027-01-25' && dateStr <= '2027-01-26') {
+      tasks.push({
+        id: 'cal_pb2_' + dateStr,
+        text: '📅 Pre-Board Polish: Accountancy (Part B) & English (9:00 AM – 12:30 PM)',
+        sub: 'Primary: Cash flow statements & share capital | Secondary (1.5 hrs): English grammar & writing',
+        priority: 'high',
+        done: false
+      });
+    }
+    if (dateStr >= '2027-01-27' && dateStr <= '2027-01-28') {
+      tasks.push({
+        id: 'cal_pb3_' + dateStr,
+        text: '📅 Pre-Board Polish: Business Studies & Computer Science (9:00 AM – 12:30 PM)',
+        sub: 'Primary: BST case-based MCQs & NCERT headings | Secondary (1.5 hrs): Computer Science objective bank',
+        priority: 'high',
+        done: false
+      });
+    }
+    if (dateStr >= '2027-01-29' && dateStr <= '2027-01-31') {
+      tasks.push({
+        id: 'cal_pb4_' + dateStr,
+        text: '📅 Pre-Board Polish: Economics & Quick Notes (9:00 AM – 12:30 PM)',
+        sub: 'Primary: Economics diagrams & National Income numericals | Secondary (1.5 hrs): All-subject quick notes',
+        priority: 'high',
+        done: false
+      });
+    }
+
+    // 11. Feb 1 – Feb 12, 2027: I.Com Board Exams & Gap Revisions
+    const boardSchedule = {
+      '2027-02-01': [{ id: 'cal_brd_0201', text: '🎓 Economics (I.Com Exam) — 2:00 PM to 5:15 PM', sub: 'Second Shift Board Examination', priority: 'high', done: false }],
+      '2027-02-02': [{ id: 'cal_gap_0202', text: '📚 Exam Gap Revision: Business Studies (9:00 AM – 5:00 PM)', sub: 'Part A morning, Part B afternoon, and 100 MCQs at night for tomorrow\'s BST exam', priority: 'high', done: false }],
+      '2027-02-03': [
+        { id: 'cal_brd_0203', text: '🎓 Business Studies (I.Com Exam) — 2:00 PM to 5:15 PM', sub: 'Second Shift Board Examination', priority: 'high', done: false },
+        { id: 'cal_eve_0203', text: '🌙 Exam Eve Revision: English (6:30 PM – 9:00 PM)', sub: 'Quick revision of grammar, author names & essay/application formats', priority: 'medium', done: false }
+      ],
+      '2027-02-04': [{ id: 'cal_brd_0204', text: '🎓 English (I.Com Exam) — 9:30 AM to 12:45 PM', sub: 'First Shift Board Examination', priority: 'high', done: false }],
+      '2027-02-05': [{ id: 'cal_gap_0205', text: '📚 Exam Gap Revision: Hindi (9:00 AM – 5:00 PM)', sub: 'Chapter summaries, poet/author matching for MCQs, grammar & पत्र/निबंध', priority: 'high', done: false }],
+      '2027-02-06': [{ id: 'cal_brd_0206', text: '🎓 Hindi (I.Com Exam) — 9:30 AM to 12:45 PM', sub: 'First Shift Board Examination', priority: 'high', done: false }],
+      '2027-02-07': [{ id: 'cal_gap_0207', text: '📚 Exam Gap Revision: Accountancy Day 1 (9:00 AM – 5:00 PM)', sub: 'Partnership Fundamentals, Goodwill, Admission, Retirement & Dissolution', priority: 'high', done: false }],
+      '2027-02-08': [{ id: 'cal_gap_0208', text: '📚 Exam Gap Revision: Accountancy Day 2 (9:00 AM – 5:00 PM)', sub: 'Issue/Forfeiture of Shares, Debentures & Financial Statement Analysis', priority: 'high', done: false }],
+      '2027-02-09': [{ id: 'cal_gap_0209', text: '📚 Exam Gap Revision: Accountancy Day 3 (9:00 AM – 5:00 PM)', sub: 'Cash Flow Statement, Accounting Ratios & formula/format recap', priority: 'high', done: false }],
+      '2027-02-10': [{ id: 'cal_brd_0210', text: '🎓 Accountancy (I.Com Exam) — 9:30 AM to 12:45 PM', sub: 'First Shift Board Examination', priority: 'high', done: false }],
+      '2027-02-11': [{ id: 'cal_gap_0211', text: '📚 Exam Gap Revision: Computer Science (9:00 AM – 5:00 PM)', sub: 'Full-day revision for Computer Science exam tomorrow', priority: 'high', done: false }],
+      '2027-02-12': [{ id: 'cal_brd_0212', text: '🎓 Computer (I.Com Exam)', sub: 'Final I.Com Board Examination', priority: 'high', done: false }]
+    };
+    if (boardSchedule[dateStr]) {
+      boardSchedule[dateStr].forEach(item => tasks.push(item));
+    }
+
+    return tasks;
+  }
+
+  const STORAGE_KEY = 'daily_flow_local_v4_cal';
+  let currentDate = getTodayStr();
+  let showAllExams = false;
+  let state = loadState();
+  let remTimer = null;
+  let nextRemTimestamp = null;
+
+  function getTodayStr() {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  function getOffsetDateStr(baseDateStr, deltaDays) {
+    const parts = baseDateStr.split('-').map(Number);
+    const d = new Date(parts[0], parts[1] - 1, parts[2] + deltaDays);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  function loadState() {
+    let base = {
+      habits: defaultHabits(),
+      exams: JSON.parse(JSON.stringify(DEFAULT_EXAMS)),
+      days: {},
+      prefs: { waterGoal: 2000, waterUnit: 'ml', remEnabled: false, remInterval: 60 }
+    };
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('daily_flow_light_v3_cal') || localStorage.getItem('daily_flow_light_v2');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          base.habits = parsed.habits || defaultHabits();
+          base.exams = (parsed.exams && parsed.exams.length) ? parsed.exams : JSON.parse(JSON.stringify(DEFAULT_EXAMS));
+          base.days = parsed.days || {};
+          base.prefs = Object.assign(base.prefs, parsed.prefs || {});
+        }
+      }
+    } catch (e) {}
+    return base;
+  }
+
+  function ensureCalendarSyncedForDate(dateStr) {
+    if (!state.days[dateStr]) {
+      state.days[dateStr] = { tasks: [], completedHabits: [], waterLogs: [], mood: '', energy: 0, notes: '' };
+    }
+    const day = state.days[dateStr];
+    const calTasks = getCalendarTasksForDate(dateStr);
+    if (!calTasks.length) return day;
+
+    const existingIds = new Set((day.tasks || []).map(t => t.id));
+    let added = false;
+    calTasks.forEach(ct => {
+      if (!existingIds.has(ct.id)) {
+        day.tasks.unshift(Object.assign({}, ct));
+        added = true;
+      }
+    });
+    if (added) saveState();
+    return day;
+  }
+
+  function defaultHabits() {
+    return [
+      { id: 'h1', name: '📚 Morning Study Block (9:00 AM – 12:00 PM)' },
+      { id: 'h2', name: '✍️ 2 Hrs Bihar Board PYQ / Numericals' },
+      { id: 'h3', name: '📝 Plan Tomorrow Before Sleep' }
+    ];
+  }
+
+  function saveState() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }
+
+  function getDayData(dateStr) {
+    return ensureCalendarSyncedForDate(dateStr);
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2400);
+  }
+
+  function changeDate(delta) {
+    currentDate = getOffsetDateStr(currentDate, delta);
+    render();
+  }
+
+  function goToday() {
+    currentDate = getTodayStr();
+    render();
+  }
+
+  function prepareAndPrintPDF() {
+    render();
+    buildPdfAnalysis();
+    window.print();
+  }
+
+  /* =====================================================================
+     EXAM COUNTDOWN LOGIC
+     ===================================================================== */
+  function toggleAllExamsView() {
+    showAllExams = !showAllExams;
+    renderExamCountdown();
+  }
+
+  function toggleExamAddPanel() {
+    document.getElementById('examAddPanel').classList.toggle('open');
+  }
+
+  function addCustomExam() {
+    const title = document.getElementById('newExamTitle').value.trim();
+    const date = document.getElementById('newExamDate').value;
+    const type = document.getElementById('newExamType').value;
+    if (!title || !date) {
+      alert('Please enter both an exam title and date.');
+      return;
+    }
+    state.exams.push({ id: 'ex_' + Date.now(), title, date, time: '', type });
+    state.exams.sort((a, b) => a.date.localeCompare(b.date));
+    document.getElementById('newExamTitle').value = '';
+    document.getElementById('newExamDate').value = '';
+    document.getElementById('examAddPanel').classList.remove('open');
+    saveState();
+    renderExamCountdown();
+    showToast('⏳ Exam countdown added!');
+  }
+
+  function deleteExam(id) {
+    state.exams = state.exams.filter(e => e.id !== id);
+    saveState();
+    renderExamCountdown();
+  }
+
+  function calcDaysDiff(fromDateStr, toDateStr) {
+    const p1 = fromDateStr.split('-').map(Number);
+    const p2 = toDateStr.split('-').map(Number);
+    const d1 = new Date(p1[0], p1[1] - 1, p1[2]);
+    const d2 = new Date(p2[0], p2[1] - 1, p2[2]);
+    return Math.round((d2 - d1) / (1000 * 60 * 60 * 24));
+  }
+
+  function renderExamCountdown() {
+    const container = document.getElementById('examChipsContainer');
+    const toggleBtn = document.getElementById('toggleExamsBtn');
+    const sorted = [...(state.exams || [])].sort((a, b) => a.date.localeCompare(b.date));
+    const upcoming = sorted.filter(e => calcDaysDiff(currentDate, e.date) >= 0);
+    const listToShow = showAllExams ? sorted : upcoming.slice(0, 4);
+
+    toggleBtn.textContent = showAllExams ? '🔽 Show Upcoming (4)' : `📋 Show All (${sorted.length})`;
+
+    if (!listToShow.length) {
+      container.innerHTML = '<div style="font-size:0.84rem;color:#9f1239;">🎉 No upcoming exams after this date!</div>';
+      return;
+    }
+
+    container.innerHTML = listToShow.map(ex => {
+      const diff = calcDaysDiff(currentDate, ex.date);
+      const parts = ex.date.split('-').map(Number);
+      const dObj = new Date(parts[0], parts[1] - 1, parts[2]);
+      const shortDate = dObj.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+      let badgeText = `${diff}d left`;
+      let badgeClass = '';
+      if (diff === 0) { badgeText = 'TODAY!'; badgeClass = 'today'; }
+      else if (diff === 1) { badgeText = 'Tomorrow'; }
+      else if (diff < 0) { badgeText = 'Done'; badgeClass = 'passed'; }
+
+      return `
+        <div class="exam-chip ${ex.type === 'board' ? 'board' : ''}">
+          <div>
+            <strong>${escapeHtml(ex.title)}</strong>
+            <div style="font-size:0.72rem;color:#64748b;">📅 ${shortDate}${ex.time ? ' • ' + escapeHtml(ex.time) : ''}</div>
+          </div>
+          <span class="exam-days-badge ${badgeClass}">${badgeText}</span>
+          <strong style="cursor:pointer;color:#94a3b8;font-size:0.95rem;" title="Remove" onclick="deleteExam('${ex.id}')">&times;</strong>
+        </div>
+      `;
+    }).join('');
+  }
+
+  /* Tasks */
+  function addTask() {
+    const input = document.getElementById('taskInput');
+    const prio = document.getElementById('taskPriority').value;
+    const text = input.value.trim();
+    if (!text) return;
+    const day = getDayData(currentDate);
+    day.tasks.push({ id: 't_' + Date.now(), text, priority: prio, done: false });
+    input.value = '';
+    saveState();
+    render();
+  }
+
+  function toggleTask(id) {
+    const day = getDayData(currentDate);
+    const t = day.tasks.find(x => x.id === id);
+    if (t) t.done = !t.done;
+    saveState();
+    render();
+  }
+
+  function deleteTask(id) {
+    const day = getDayData(currentDate);
+    day.tasks = day.tasks.filter(x => x.id !== id);
+    saveState();
+    render();
+  }
+
+  /* Habits & Streaks */
+  function addHabit() {
+    const input = document.getElementById('habitInput');
+    const name = input.value.trim();
+    if (!name) return;
+    state.habits.push({ id: 'h_' + Date.now(), name });
+    input.value = '';
+    saveState();
+    render();
+  }
+
+  function toggleHabit(id) {
+    const day = getDayData(currentDate);
+    const idx = day.completedHabits.indexOf(id);
+    if (idx >= 0) day.completedHabits.splice(idx, 1);
+    else day.completedHabits.push(id);
+    saveState();
+    render();
+  }
+
+  function deleteHabit(id) {
+    state.habits = state.habits.filter(h => h.id !== id);
+    saveState();
+    render();
+  }
+
+  function calcStreak(habitId) {
+    let streak = 0;
+    const parts = currentDate.split('-').map(Number);
+    let d = new Date(parts[0], parts[1] - 1, parts[2]);
+    while (true) {
+      const ds = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      const day = state.days[ds];
+      if (day && day.completedHabits && day.completedHabits.includes(habitId)) {
+        streak++;
+        d.setDate(d.getDate() - 1);
+      } else {
+        break;
+      }
+    }
+    return streak;
+  }
+
+  /* Hydration */
+  function toggleWaterSettings() {
+    document.getElementById('waterSettings').classList.toggle('open');
+  }
+
+  function saveWaterPrefs() {
+    const g = parseInt(document.getElementById('waterGoalInput').value, 10);
+    if (g >= 250) state.prefs.waterGoal = g;
+    state.prefs.waterUnit = document.getElementById('waterUnitSelect').value;
+    saveState();
+    render();
+  }
+
+  function addWater(ml) {
+    const day = getDayData(currentDate);
+    const now = new Date();
+    const time = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+    day.waterLogs.push({ id: 'w_' + Date.now(), ml, time });
+    saveState();
+    render();
+    showToast('💧 Added ' + ml + ' ml water!');
+  }
+
+  function removeWater(id) {
+    const day = getDayData(currentDate);
+    day.waterLogs = day.waterLogs.filter(w => w.id !== id);
+    saveState();
+    render();
+  }
+
+  function updateReminderSettings() {
+    state.prefs.remEnabled = document.getElementById('remEnabled').checked;
+    state.prefs.remInterval = parseInt(document.getElementById('remInterval').value, 10) || 60;
+    saveState();
+    setupReminderLoop();
+  }
+
+  function setupReminderLoop() {
+    if (remTimer) clearInterval(remTimer);
+    const label = document.getElementById('remCountdown');
+    if (!state.prefs.remEnabled) {
+      label.textContent = '🔕 Reminders off';
+      return;
+    }
+    nextRemTimestamp = Date.now() + state.prefs.remInterval * 60 * 1000;
+    remTimer = setInterval(() => {
+      const diff = nextRemTimestamp - Date.now();
+      if (diff <= 0) {
+        triggerWaterAlert(false);
+        nextRemTimestamp = Date.now() + state.prefs.remInterval * 60 * 1000;
+      } else {
+        const mins = Math.floor(diff / 60000);
+        const secs = Math.floor((diff % 60000) / 1000);
+        label.textContent = '⏳ Next reminder in ' + mins + 'm ' + String(secs).padStart(2, '0') + 's';
+      }
+    }, 1000);
+  }
+
+  function triggerWaterAlert(isTest) {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+      osc.frequency.setValueAtTime(880, ctx.currentTime + 0.15);
+      gain.gain.setValueAtTime(0.15, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.45);
+    } catch (e) {}
+    showToast(isTest ? '🔔 Hydration chime working!' : '💧 Time to drink a glass of water!');
+  }
+
+  /* Mood, Energy, Notes */
+  function setMood(val) {
+    getDayData(currentDate).mood = val;
+    saveState();
+    render();
+  }
+
+  function setEnergy(val) {
+    getDayData(currentDate).energy = val;
+    saveState();
+    render();
+  }
+
+  function saveNotes() {
+    const val = document.getElementById('notesInput').value;
+    getDayData(currentDate).notes = val;
+    document.getElementById('printNotesBox').textContent = val.trim() ? val : 'No notes recorded for today.';
+    saveState();
+  }
+
+  function resetDay() {
+    if (!confirm('Reset tasks, habits, water, and notes for ' + currentDate + '? (Calendar events will re-sync cleanly)')) return;
+    state.days[currentDate] = { tasks: [], completedHabits: [], waterLogs: [], mood: '', energy: 0, notes: '' };
+    ensureCalendarSyncedForDate(currentDate);
+    saveState();
+    render();
+    showToast('🗑️ Day reset & calendar re-synced');
+  }
+
+  /* Backup Export / Import */
+  function exportJSON() {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'Daily-Flow-Backup-' + getTodayStr() + '.json';
+    a.click();
+    showToast('📤 JSON backup downloaded');
+  }
+
+  function importJSON(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      try {
+        const imported = JSON.parse(e.target.result);
+        if (!imported || typeof imported !== 'object' || !imported.days) throw new Error('Invalid');
+        state = imported;
+        saveState();
+        render();
+        showToast('📥 Backup restored successfully');
+      } catch (err) {
+        alert('Invalid Daily Flow JSON backup file.');
+      }
+      event.target.value = '';
+    };
+    reader.readAsText(file);
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  /* Smart Day-to-Day-Before Analysis & Song Recommendations */
+  function getMetricsForDay(dayObj) {
+    const tasks = dayObj ? (dayObj.tasks || []) : [];
+    const doneTasks = tasks.filter(t => t.done).length;
+    const totalTasks = tasks.length;
+    const highPending = tasks.filter(t => !t.done && t.priority === 'high').length;
+
+    const compHabits = dayObj ? (dayObj.completedHabits || []) : [];
+    const doneHabits = state.habits.filter(h => compHabits.includes(h.id)).length;
+    const totalHabits = state.habits.length;
+
+    const totalItems = totalTasks + totalHabits;
+    const completionPct = totalItems ? Math.round(((doneTasks + doneHabits) / totalItems) * 100) : 0;
+
+    const waterMl = dayObj ? (dayObj.waterLogs || []).reduce((sum, w) => sum + w.ml, 0) : 0;
+    const goalMl = state.prefs.waterGoal || 2000;
+    const waterPct = Math.min(100, Math.round((waterMl / goalMl) * 100));
+
+    return {
+      doneTasks, totalTasks, highPending,
+      doneHabits, totalHabits, completionPct,
+      waterMl, goalMl, waterPct,
+      mood: (dayObj && dayObj.mood) ? dayObj.mood : '—',
+      energy: (dayObj && dayObj.energy) ? dayObj.energy : 0,
+      hasNotes: !!(dayObj && dayObj.notes && dayObj.notes.trim().length > 0)
+    };
+  }
+
+  function buildPdfAnalysis() {
+    const prevDateStr = getOffsetDateStr(currentDate, -1);
+    const prevDayObj = state.days[prevDateStr];
+    const hasPrevRecord = !!(prevDayObj && (
+      (prevDayObj.tasks && prevDayObj.tasks.some(t => t.done)) ||
+      (prevDayObj.completedHabits && prevDayObj.completedHabits.length > 0) ||
+      (prevDayObj.waterLogs && prevDayObj.waterLogs.length > 0) ||
+      prevDayObj.mood || prevDayObj.energy || (prevDayObj.notes && prevDayObj.notes.trim())
+    ));
+    const prevMetrics = getMetricsForDay(prevDayObj);
+    const currMetrics = getMetricsForDay(getDayData(currentDate));
+
+    document.getElementById('pdfCompareDatesLabel').textContent = `${prevDateStr} vs ${currentDate}`;
+    document.getElementById('thPrevDate').textContent = `Day Before (${prevDateStr})`;
+    document.getElementById('thCurrDate').textContent = `Selected Day (${currentDate})`;
+
+    const diffLabel = (curr, prev, suffix = '') => {
+      if (!hasPrevRecord) return '🆕 Baseline day';
+      const d = curr - prev;
+      if (d > 0) return `📈 +${d}${suffix}`;
+      if (d < 0) return `📉 ${d}${suffix}`;
+      return '➖ Steady';
+    };
+
+    const rows = [
+      ['Overall Completion', hasPrevRecord ? `${prevMetrics.completionPct}%` : 'No activity', `${currMetrics.completionPct}%`, diffLabel(currMetrics.completionPct, prevMetrics.completionPct, '%')],
+      ['Tasks Completed', hasPrevRecord ? `${prevMetrics.doneTasks}/${prevMetrics.totalTasks}` : 'No activity', `${currMetrics.doneTasks}/${currMetrics.totalTasks}`, diffLabel(currMetrics.doneTasks, prevMetrics.doneTasks)],
+      ['Daily Habits', hasPrevRecord ? `${prevMetrics.doneHabits}/${prevMetrics.totalHabits}` : 'No activity', `${currMetrics.doneHabits}/${currMetrics.totalHabits}`, diffLabel(currMetrics.doneHabits, prevMetrics.doneHabits)],
+      ['Water Intake', hasPrevRecord ? `${prevMetrics.waterMl} ml (${prevMetrics.waterPct}%)` : 'No activity', `${currMetrics.waterMl} ml (${currMetrics.waterPct}%)`, diffLabel(currMetrics.waterMl, prevMetrics.waterMl, ' ml')],
+      ['Mood & Energy', hasPrevRecord ? `${prevMetrics.mood} | ${prevMetrics.energy || '-'}/5` : 'No activity', `${currMetrics.mood} | ${currMetrics.energy || '-'}/5`, currMetrics.energy > prevMetrics.energy && hasPrevRecord ? '⚡ Higher energy' : '✨ Checked in']
+    ];
+
+    document.getElementById('pdfCompareBody').innerHTML = rows.map(r => `
+      <tr>
+        <td><strong>${r[0]}</strong></td>
+        <td>${r[1]}</td>
+        <td><strong>${r[2]}</strong></td>
+        <td>${r[3]}</td>
+      </tr>
+    `).join('');
+
+    const wins = [];
+    if (hasPrevRecord && currMetrics.completionPct > prevMetrics.completionPct) {
+      wins.push(`Boosted completion from ${prevMetrics.completionPct}% yesterday to ${currMetrics.completionPct}% today.`);
+    }
+    if (hasPrevRecord && currMetrics.waterMl > prevMetrics.waterMl) {
+      wins.push(`Drank ${currMetrics.waterMl - prevMetrics.waterMl} ml more water than yesterday (${currMetrics.waterPct}% goal).`);
+    } else if (currMetrics.waterPct >= 80) {
+      wins.push(`Reached ${currMetrics.waterPct}% of your hydration goal—great consistency!`);
+    }
+    if (hasPrevRecord && currMetrics.doneHabits > prevMetrics.doneHabits) {
+      wins.push(`Completed ${currMetrics.doneHabits} habits today, up from ${prevMetrics.doneHabits} yesterday.`);
+    } else if (currMetrics.doneHabits > 0) {
+      wins.push(`Maintained habit streaks (${currMetrics.doneHabits}/${currMetrics.totalHabits} habits done).`);
+    }
+    if (currMetrics.doneTasks > 0) {
+      wins.push(`Checked off ${currMetrics.doneTasks} task${currMetrics.doneTasks > 1 ? 's' : ''} cleanly.`);
+    }
+    if (wins.length === 0) {
+      wins.push(`Logged today's baseline—consistency starts with tracking!`);
+    }
+
+    const improve = [];
+    if (currMetrics.highPending > 0) {
+      improve.push(`Finish ${currMetrics.highPending} remaining 🔴 High-priority task${currMetrics.highPending > 1 ? 's' : ''} first tomorrow.`);
+    }
+    if (currMetrics.waterPct < 75) {
+      const gap = Math.max(0, currMetrics.goalMl - currMetrics.waterMl);
+      improve.push(`Add ~${gap} ml more water tomorrow using the ⏰ hourly reminder.`);
+    }
+    if (currMetrics.doneHabits < currMetrics.totalHabits) {
+      const missed = currMetrics.totalHabits - currMetrics.doneHabits;
+      improve.push(`Complete the remaining ${missed} habit${missed > 1 ? 's' : ''} earlier to grow your streaks.`);
+    }
+    if (hasPrevRecord && currMetrics.completionPct < prevMetrics.completionPct) {
+      improve.push(`Completion dipped from ${prevMetrics.completionPct}% to ${currMetrics.completionPct}%—focus on top 3 tasks tomorrow.`);
+    }
+    if (!currMetrics.hasNotes) {
+      improve.push(`Write a quick 2-line reflection note before sleep.`);
+    }
+    if (improve.length === 0) {
+      improve.push(`Keep this streak rolling tomorrow with one extra revision block!`);
+    }
+
+    document.getElementById('pdfDidBetterList').innerHTML = wins.slice(0, 3).map(w => `<li>${w}</li>`).join('');
+    document.getElementById('pdfCanImproveList').innerHTML = improve.slice(0, 3).map(i => `<li>${i}</li>`).join('');
+
+    const mood = currMetrics.mood;
+    const daySeed = currentDate.split('-').reduce((acc, n) => acc + parseInt(n, 10), 0);
+
+    const POOLS = {
+      great: {
+        label: 'High-Energy Victory (Hindi + English)',
+        hindi: [
+          { label: '🇮🇳 Wat Wat Wat — Arijit Singh', q: 'Wat Wat Wat Arijit Singh' },
+          { label: '🇮🇳 Jalebi Baby — Tesher & Jason Derulo', q: 'Jalebi Baby Tesher' },
+          { label: '🇮🇳 Kar Har Maidaan Fateh — Sukhwinder Singh', q: 'Kar Har Maidaan Fateh' },
+          { label: '🇮🇳 Zinda — Siddharth Mahadevan', q: 'Zinda Bhaag Milkha Bhaag' },
+          { label: '🇮🇳 Badtameez Dil — Benny Dayal', q: 'Badtameez Dil' },
+          { label: '🇮🇳 Apna Time Aayega — Ranveer Singh', q: 'Apna Time Aayega' }
+        ],
+        english: [
+          { label: '🇬🇧 Blinding Lights — The Weeknd', q: 'Blinding Lights The Weeknd' },
+          { label: '🇬🇧 Unstoppable — Sia', q: 'Unstoppable Sia' },
+          { label: '🇬🇧 Believer — Imagine Dragons', q: 'Believer Imagine Dragons' },
+          { label: '🇬🇧 Hall of Fame — The Script', q: 'Hall of Fame The Script' },
+          { label: '🇬🇧 Can’t Hold Us — Macklemore', q: 'Cant Hold Us Macklemore' },
+          { label: '🇬🇧 Levitating — Dua Lipa', q: 'Levitating Dua Lipa' }
+        ]
+      },
+      calm: {
+        label: 'Calm Reset & Soulful Chill (Hindi + English)',
+        hindi: [
+          { label: '🇮🇳 Tere Liye — Atif Aslam', q: 'Tere Liye Atif Aslam' },
+          { label: '🇮🇳 Agar Tum Saath Ho — Arijit Singh', q: 'Agar Tum Saath Ho Arijit Singh' },
+          { label: '🇮🇳 Kun Faya Kun — A.R. Rahman', q: 'Kun Faya Kun' },
+          { label: '🇮🇳 Kabira (Encore) — Arijit Singh', q: 'Kabira Encore Arijit Singh' },
+          { label: '🇮🇳 Channa Mereya — Arijit Singh', q: 'Channa Mereya Arijit Singh' },
+          { label: '🇮🇳 Phir Le Aya Dil — Arijit Singh', q: 'Phir Le Aya Dil Arijit Singh' }
+        ],
+        english: [
+          { label: '🇬🇧 Fix You — Coldplay', q: 'Fix You Coldplay' },
+          { label: '🇬🇧 Let Her Go — Passenger', q: 'Let Her Go Passenger' },
+          { label: '🇬🇧 Someone You Loved — Lewis Capaldi', q: 'Someone You Loved Lewis Capaldi' },
+          { label: '🇬🇧 Photograph — Ed Sheeran', q: 'Photograph Ed Sheeran' },
+          { label: '🇬🇧 Lovely — Billie Eilish & Khalid', q: 'Lovely Billie Eilish' },
+          { label: '🇬🇧 Dusk Till Dawn — ZAYN & Sia', q: 'Dusk Till Dawn Zayn' }
+        ]
+      },
+      smooth: {
+        label: 'Smooth Study & Retro-Modern Flow (Hindi + English)',
+        hindi: [
+          { label: '🇮🇳 Main Yahan Hoon — Veer-Zaara', q: 'Main Yahan Hoon Veer-Zaara' },
+          { label: '🇮🇳 Saajan Saajan Teri Dulhan — Alka Yagnik', q: 'Saajan Saajan Teri Dulhan Alka Yagnik' },
+          { label: '🇮🇳 Ilahi — Arijit Singh', q: 'Ilahi Arijit Singh' },
+          { label: '🇮🇳 Tum Hi Ho — Arijit Singh', q: 'Tum Hi Ho Arijit Singh' },
+          { label: '🇮🇳 Zaalima — Arijit Singh', q: 'Zaalima Arijit Singh' },
+          { label: '🇮🇳 Hamdam Mere Maan Bhi Jao — Mohd. Rafi', q: 'Hamdam Mere Maan Bhi Jao' }
+        ],
+        english: [
+          { label: '🇬🇧 Perfect — Ed Sheeran', q: 'Perfect Ed Sheeran' },
+          { label: '🇬🇧 Starboy — The Weeknd', q: 'Starboy The Weeknd' },
+          { label: '🇬🇧 Heat Waves — Glass Animals', q: 'Heat Waves Glass Animals' },
+          { label: '🇬🇧 Shape of You — Ed Sheeran', q: 'Shape of You Ed Sheeran' },
+          { label: '🇬🇧 Attention — Charlie Puth', q: 'Attention Charlie Puth' },
+          { label: '🇬🇧 Yellow — Coldplay', q: 'Yellow Coldplay' }
+        ]
+      },
+      balanced: {
+        label: 'Balanced Focus & Daily Spotify Mix',
+        hindi: [
+          { label: '🇮🇳 Main Yahan Hoon — Veer-Zaara', q: 'Main Yahan Hoon Veer-Zaara' },
+          { label: '🇮🇳 Safarnama — Lucky Ali', q: 'Safarnama Lucky Ali' },
+          { label: '🇮🇳 Apna Bana Le — Arijit Singh', q: 'Apna Bana Le Arijit Singh' },
+          { label: '🇮🇳 Kesariya — Arijit Singh', q: 'Kesariya Arijit Singh' },
+          { label: '🇮🇳 Kinare — Mohan Kannan', q: 'Kinare Queen' },
+          { label: '🇮🇳 Tera Yaar Hoon Main — Arijit Singh', q: 'Tera Yaar Hoon Main' }
+        ],
+        english: [
+          { label: '🇬🇧 Night Changes — One Direction', q: 'Night Changes One Direction' },
+          { label: '🇬🇧 Counting Stars — OneRepublic', q: 'Counting Stars OneRepublic' },
+          { label: '🇬🇧 Viva La Vida — Coldplay', q: 'Viva La Vida Coldplay' },
+          { label: '🇬🇧 Golden Hour — JVKE', q: 'Golden Hour JVKE' },
+          { label: '🇬🇧 See You Again — Wiz Khalifa', q: 'See You Again Wiz Khalifa' },
+          { label: '🇬🇧 Something Just Like This — Coldplay', q: 'Something Just Like This' }
+        ]
+      }
+    };
+
+    let bucket = POOLS.balanced;
+    if (mood.includes('Great') || (!mood && currMetrics.completionPct >= 75)) {
+      bucket = POOLS.great;
+    } else if (mood.includes('Low') || mood.includes('Stressed')) {
+      bucket = POOLS.calm;
+    } else if (mood.includes('Good') || mood.includes('Okay')) {
+      bucket = POOLS.smooth;
+    }
+
+    const pickTwo = (arr, offset) => [
+      arr[(daySeed + offset) % arr.length],
+      arr[(daySeed + offset + 2) % arr.length]
+    ];
+
+    const vibeLabel = bucket.label;
+    const songs = [
+      ...pickTwo(bucket.hindi, 0),
+      ...pickTwo(bucket.english, 1)
+    ];
+
+    document.getElementById('pdfSongsHeading').textContent = `🎧 Spotify Picks — ${vibeLabel}`;
+    const songHtml = songs.map(s => `<a class="pdf-song-chip" href="https://open.spotify.com/search/${encodeURIComponent(s.q)}" target="_blank" style="text-decoration:none;background:#ffffff;border:1px solid #bbf7d0;padding:4px 9px;border-radius:8px;font-size:0.78rem;font-weight:600;color:#14532d;display:inline-flex;align-items:center;gap:4px;">${s.label}</a>`).join('');
+    document.getElementById('pdfSongsList').innerHTML = songs.map(s => `<a class="pdf-song-chip" href="https://open.spotify.com/search/${encodeURIComponent(s.q)}" target="_blank" style="text-decoration:none;">${s.label}</a>`).join('');
+    const liveTitle = document.getElementById('liveSpotifyTitle');
+    const liveChips = document.getElementById('liveSpotifyChips');
+    if (liveTitle) liveTitle.textContent = `🎧 Spotify Mood Mix — ${vibeLabel}`;
+    if (liveChips) liveChips.innerHTML = songHtml;
+  }
+
+  function render() {
+    renderExamCountdown();
+
+    const day = getDayData(currentDate);
+    const today = getTodayStr();
+    const tomorrow = getOffsetDateStr(today, 1);
+    const parts = currentDate.split('-').map(Number);
+    const dateObj = new Date(parts[0], parts[1] - 1, parts[2]);
+    const fullFormattedDate = dateObj.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+
+    let dayLabel = dateObj.toLocaleDateString(undefined, { weekday: 'long' });
+    if (currentDate === today) dayLabel = 'Today';
+    else if (currentDate === tomorrow) dayLabel = 'Tomorrow';
+
+    document.getElementById('dateHeading').textContent = '📅 ' + dayLabel;
+    document.getElementById('dateSub').textContent = dateObj.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+    document.getElementById('todayBtn').style.display = currentDate === today ? 'none' : 'inline-flex';
+    document.getElementById('printDateLine').textContent = '📆 ' + fullFormattedDate;
+
+    // Tasks
+    const taskList = document.getElementById('taskList');
+    const prioOrder = { high: 1, medium: 2, low: 3 };
+    const prioLabel = { high: '🔴 High', medium: '🟡 Medium', low: '🟢 Low' };
+    const sortedTasks = [...day.tasks].sort((a, b) => (a.done - b.done) || (prioOrder[a.priority] - prioOrder[b.priority]));
+    taskList.innerHTML = sortedTasks.length ? sortedTasks.map(t => `
+      <div class="list-item ${t.done ? 'done' : ''}">
+        <div class="item-left">
+          <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTask('${t.id}')">
+          <div style="min-width:0;flex:1;">
+            <span class="item-text">${escapeHtml(t.text)}</span>
+            ${t.sub ? `<span class="item-sub">${escapeHtml(t.sub)}</span>` : ''}
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span class="badge ${t.priority}">${prioLabel[t.priority] || t.priority}</span>
+          <button class="danger-btn" style="padding:3px 7px;" onclick="deleteTask('${t.id}')">&times;</button>
+        </div>
+      </div>
+    `).join('') : '<div style="color:var(--muted);font-size:0.86rem;">✨ No tasks added for this date.</div>';
+
+    // Habits
+    const habitList = document.getElementById('habitList');
+    habitList.innerHTML = state.habits.length ? state.habits.map(h => {
+      const done = day.completedHabits.includes(h.id);
+      const streak = calcStreak(h.id);
+      return `
+        <div class="list-item ${done ? 'done' : ''}">
+          <div class="item-left">
+            <input type="checkbox" ${done ? 'checked' : ''} onchange="toggleHabit('${h.id}')">
+            <span class="item-text">${escapeHtml(h.name)}</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span class="streak-badge">🔥 ${streak}d</span>
+            <button class="danger-btn" style="padding:3px 7px;" onclick="deleteHabit('${h.id}')">&times;</button>
+          </div>
+        </div>
+      `;
+    }).join('') : '<div style="color:var(--muted);font-size:0.86rem;">🌱 No habits configured yet.</div>';
+
+    // Hydration
+    document.getElementById('waterGoalInput').value = state.prefs.waterGoal;
+    document.getElementById('waterUnitSelect').value = state.prefs.waterUnit;
+    const totalMl = day.waterLogs.reduce((acc, w) => acc + w.ml, 0);
+    const goalMl = state.prefs.waterGoal || 2000;
+    const waterPct = Math.min(100, Math.round((totalMl / goalMl) * 100));
+    const waterText = state.prefs.waterUnit === 'glasses'
+      ? (totalMl / 250).toFixed(1) + ' / ' + (goalMl / 250).toFixed(1) + ' glasses'
+      : totalMl + ' / ' + goalMl + ' ml';
+
+    document.getElementById('waterSummaryText').textContent = '💧 ' + waterText;
+    document.getElementById('waterPctText').textContent = waterPct + '%';
+    document.getElementById('waterBar').style.width = waterPct + '%';
+    document.getElementById('printHydration').textContent = waterText + ' (' + waterPct + '%)';
+
+    document.getElementById('waterLogs').innerHTML = day.waterLogs.map(w => `
+      <span class="water-chip">💧 ${w.ml}ml (${w.time}) <strong style="cursor:pointer" onclick="removeWater('${w.id}')">&times;</strong></span>
+    `).join('');
+
+    // Overall Progress
+    const doneTasks = day.tasks.filter(t => t.done).length;
+    const totalTasks = day.tasks.length;
+    const doneHabits = state.habits.filter(h => day.completedHabits.includes(h.id)).length;
+    const totalHabits = state.habits.length;
+    const totalItems = totalTasks + totalHabits;
+    const pct = totalItems ? Math.round(((doneTasks + doneHabits) / totalItems) * 100) : 0;
+
+    document.getElementById('statTasks').textContent = `${doneTasks} / ${totalTasks}`;
+    document.getElementById('statHabits').textContent = `${doneHabits} / ${totalHabits}`;
+    document.getElementById('statWater').textContent = `${waterPct}%`;
+    document.getElementById('ringPercent').textContent = `${pct}%`;
+    document.getElementById('overallBadge').textContent = `🏆 ${pct}% Done`;
+    document.getElementById('printCompletion').textContent = `${pct}%`;
+    const offset = 251.2 - (251.2 * pct) / 100;
+    document.getElementById('progressRing').style.strokeDashoffset = offset;
+
+    // Mood, Energy, Notes
+    document.querySelectorAll('#moodGroup .pill-btn').forEach(b => b.classList.toggle('active', b.dataset.val === day.mood));
+    document.querySelectorAll('#energyGroup .pill-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.val) === day.energy));
+    const noteVal = day.notes || '';
+    document.getElementById('notesInput').value = noteVal;
+    document.getElementById('printNotesBox').textContent = noteVal.trim() ? noteVal : 'No notes recorded for today.';
+
+    buildPdfAnalysis();
+  }
+
+  // Init
+  document.getElementById('remEnabled').checked = !!state.prefs.remEnabled;
+  document.getElementById('remInterval').value = String(state.prefs.remInterval || 60);
+  setupReminderLoop();
+  render();
+</script>
+</body>
+</html>
